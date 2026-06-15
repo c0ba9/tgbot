@@ -174,6 +174,28 @@ async def update_order_status(order_id: int, new_status: str):
     await pool.wait_closed()
 
 # 🔥 ФУНКЦИИ ДЛЯ РАБОТЫ АДМИН-ПАНЕЛИ (были утеряны)
+# АДМИНСКИЕ ФУНКЦИИ ВЫГРУЗКИ ЗАКАЗОВ
+async def get_all_orders():
+    """Выгружает абсолютно все заказы из базы данных для админа"""
+    pool = await aiomysql.create_pool(**DB_CONFIG)
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("SELECT id, user_id, total_price, status, created_at FROM orders ORDER BY id DESC;")
+            result = await cur.fetchall()
+    pool.close()
+    await pool.wait_closed()
+    return result
+
+async def get_active_orders():
+    """Выгружает только новые/активные заказы для админа"""
+    pool = await aiomysql.create_pool(**DB_CONFIG)
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("SELECT id, user_id, total_price, status, created_at FROM orders WHERE status = 'Новый' ORDER BY id DESC;")
+            result = await cur.fetchall()
+    pool.close()
+    await pool.wait_closed()
+    return result
 async def clear_products_in_db():
     """Очищает таблицу товаров для синхронизации"""
     pool = await aiomysql.create_pool(**DB_CONFIG)
