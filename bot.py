@@ -16,7 +16,9 @@ from db import (
     update_order_status,
     clear_products_in_db,
     clear_orders_in_db,
-    get_order_items
+    get_order_items,
+    get_all_orders,      
+    get_active_orders
 )
 import os
 from dotenv import load_dotenv
@@ -58,10 +60,12 @@ async def admin_panel_message_handler(message: types.Message):
     if message.from_user.id != ADMIN_ID:
         return
     builder = InlineKeyboardBuilder()
+    builder.add(types.InlineKeyboardButton(text="⏳ Активные заказы", callback_data="admin_panel:view_active"))
+    builder.add(types.InlineKeyboardButton(text="📋 Все заказы", callback_data="admin_panel:view_all"))
     builder.add(types.InlineKeyboardButton(text="🔄 Синхронизировать с Sheets", callback_data="admin_panel:sync"))
     builder.add(types.InlineKeyboardButton(text="🗑 Очистить базу товаров", callback_data="admin_panel:clear_db"))
     builder.add(types.InlineKeyboardButton(text="📊 Сбросить тестовые заказы", callback_data="admin_panel:clear_orders"))
-    builder.adjust(1)
+    builder.adjust(2, 1, 1, 1)
 
     await message.answer(
         "🛠 <b>ПАНЕЛЬ УПРАВЛЕНИЯ АДМИНИСТРАТОРА</b>\n\n"
@@ -78,7 +82,41 @@ async def admin_panel_callback_handler(call: types.CallbackQuery):
     await call.answer()
     action = call.data.split(":")[1]
 
-    if action == "sync":
+    if action == "view_active":
+        orders = await get_active_orders()
+        if not orders:
+            await call.message.answer("⏳ <b>Активных заказов нет.</b> Все заявки обработаны!")
+            return
+        response_text = "⏳ <b>АКТИВНЫЕ ЗАКАЗЫ (СТАТУС: НОВЫЙ):</b>\n\n"
+        for order in orders:
+            date_str = order['created_at'].strftime("%d.%m.%Y %H:%M")
+            response_text += (
+                f"📦 <b>Заказ №{order['id']}</b> от {date_str}\n"
+                f"👤 ID Покупателя: <code>{order['user_id']}</code>\n"
+                f"💰 Сумма: {order['total_price']} руб.\n"
+                f"------------\n"
+            )
+        await call.message.answer(response_text, parse_mode="HTML")
+
+    elif action == "view_all":
+        orders = await get_all_orders()
+        if not orders:
+            await call.message.answer("📋 <b>В базе данных еще нет ни одного заказа.</b>")
+            return
+        response_text = "📋 <B>ИСТОРИЯ ВСЕХ ЗАКАЗОВ:</B>\n\n"
+        for order in orders:
+            date_str = order['created_at'].strftime("%d.%m.%Y %H:%M")
+            status_emoji = "⏳" if order['status'] == "Новый" else "✅" if order['status'] == "Завершен" else "❌"
+            response_text += (
+                f"📦 <b>Заказ №{order['id']}</b> ({status_emoji} {order['status']})\n"
+                f"📅 Дата: {date_str}\n"
+                f"👤 ID Покупателя: <code>{order['user_id']}</code>\n"
+                f"💰 Сумма: {order['total_price']} руб.\n"
+                f"------------\n"
+            )
+        await call.message.answer(response_text, parse_mode="HTML")
+
+    elif action == "sync":
         try:
             await call.message.edit_text("⏳ Запускаю синхронизацию товаров с Google Таблицей...")
             await sync_google_sheets()
