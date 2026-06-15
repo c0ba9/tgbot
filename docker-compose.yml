@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: shop_mysql_db
+    restart: always
+    environment:
+      # Docker автоматически подставит значения из файла .env
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # Указываем плагин авторизации, который ты прописал в db.py
+    command: --default-authentication-plugin=mysql_native_password
+
+  bot:
+    build: .
+    container_name: smoke_house_bot
+    restart: always
+    # Ждем, пока запустится контейнер с базой данных
+    depends_on:
+      - db
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - ADMIN_ID=${ADMIN_ID}
+      - DB_HOST=${DB_HOST}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+
+volumes:
+  mysql_data:
